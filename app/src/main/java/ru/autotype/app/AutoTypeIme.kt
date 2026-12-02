@@ -1,5 +1,6 @@
 package ru.autotype.app
 
+import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
@@ -31,17 +32,14 @@ class AutoTypeIme : InputMethodService() {
                 updateStatus("Нет активного поля ввода")
                 return
             }
-            val chars = String(Character.toChars(codePoints[index]))
-            connection.commitText(chars, 1)
+            connection.commitText(String(Character.toChars(codePoints[index])), 1)
             index++
-            updateStatus("Печать: $index / ${codePoints.size}")
+            updateStatus("Печать: ${index} / ${codePoints.size}")
             val delay = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_DELAY, 80)
             handler.postDelayed(this, delay.toLong())
         }
     }
 
-    // Android не разрешает обычным приложениям самостоятельно менять системную клавиатуру.
-    // Если пользователь заранее выбрал эту IME, запуск начнётся при открытии поля редактора.
     override fun onStartInput(attribute: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -54,30 +52,50 @@ class AutoTypeIme : InputMethodService() {
     override fun onCreateInputView(): View {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 10, 12, 10)
+            setPadding(8, 8, 8, 8)
         }
         status = TextView(this).apply {
-            text = "Готов к печати"
-            textSize = 14f
-            setPadding(4, 4, 4, 10)
+            text = "Готов к печати • команды ВКР"
+            textSize = 13f
+            setPadding(4, 4, 4, 8)
         }
         panel.addView(status)
 
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(Button(this).apply {
-            text = "Старт"
-            setOnClickListener { startTyping() }
-        }, weightParams())
-        row.addView(Button(this).apply {
-            text = "Пауза / продолжить"
-            setOnClickListener { togglePause() }
-        }, weightParams())
-        row.addView(Button(this).apply {
-            text = "Стоп"
-            setOnClickListener { stopTyping() }
-        }, weightParams())
-        panel.addView(row)
+        val typingRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        typingRow.addView(actionButton("Старт") { startTyping() }, weightParams())
+        typingRow.addView(actionButton("Пауза") { togglePause() }, weightParams())
+        typingRow.addView(actionButton("Стоп") { stopTyping() }, weightParams())
+        panel.addView(typingRow)
+
+        val formatRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        formatRow1.addView(actionButton("Ж") { sendFormat(WordFormatAccessibilityService.CMD_BOLD, "Жирный") }, weightParams())
+        formatRow1.addView(actionButton("К") { sendFormat(WordFormatAccessibilityService.CMD_ITALIC, "Курсив") }, weightParams())
+        formatRow1.addView(actionButton("Ч") { sendFormat(WordFormatAccessibilityService.CMD_UNDERLINE, "Подчёркивание") }, weightParams())
+        formatRow1.addView(actionButton("По ширине") { sendFormat(WordFormatAccessibilityService.CMD_JUSTIFY, "По ширине") }, weightParams())
+        panel.addView(formatRow1)
+
+        val formatRow2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        formatRow2.addView(actionButton("По центру") { sendFormat(WordFormatAccessibilityService.CMD_CENTER, "По центру") }, weightParams())
+        formatRow2.addView(actionButton("Заголовок 1") { sendFormat(WordFormatAccessibilityService.CMD_HEADING1, "Заголовок 1") }, weightParams())
+        formatRow2.addView(actionButton("Обычный") { sendFormat(WordFormatAccessibilityService.CMD_NORMAL, "Обычный") }, weightParams())
+        panel.addView(formatRow2)
         return panel
+    }
+
+    private fun actionButton(label: String, action: () -> Unit) =
+        Button(this).apply {
+            text = label
+            textSize = 11f
+            setOnClickListener { action() }
+        }
+
+    private fun sendFormat(command: String, label: String) {
+        val intent = Intent(WordFormatAccessibilityService.ACTION_FORMAT).apply {
+            setPackage(packageName)
+            putExtra(WordFormatAccessibilityService.EXTRA_COMMAND, command)
+        }
+        sendBroadcast(intent)
+        updateStatus("Команда «$label» отправлена")
     }
 
     private fun startTyping() {
@@ -107,7 +125,7 @@ class AutoTypeIme : InputMethodService() {
         paused = !paused
         if (paused) {
             handler.removeCallbacks(typeTask)
-            updateStatus("Пауза — $index / ${codePoints.size}")
+            updateStatus("Пауза — ${index} / ${codePoints.size}")
         } else {
             updateStatus("Продолжаю…")
             handler.post(typeTask)
@@ -126,8 +144,9 @@ class AutoTypeIme : InputMethodService() {
         if (::status.isInitialized) status.text = message
     }
 
-    private fun weightParams() = LinearLayout.LayoutParams(0,
-        LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+    private fun weightParams() = LinearLayout.LayoutParams(
+        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+    )
 
     override fun onFinishInput() {
         super.onFinishInput()
