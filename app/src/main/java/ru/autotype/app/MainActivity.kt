@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
@@ -19,7 +20,6 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         val prefs = getSharedPreferences(AutoTypeIme.PREFS, Context.MODE_PRIVATE)
         delayMs = prefs.getInt(AutoTypeIme.KEY_DELAY, 80)
 
@@ -27,14 +27,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 28, 24, 24)
         }
-
         layout.addView(TextView(this).apply {
-            text = "Автопечатник"
-            textSize = 26f
+            text = "Автопечатник — режим ВКР"
+            textSize = 24f
         })
-
         layout.addView(TextView(this).apply {
-            text = "Вставь текст или загрузи .txt-файл. Нажми «Открыть Word и печатать». Если клавиатура «Автопечатник» уже выбрана, ввод начнётся автоматически после выбора поля документа."
+            text = "Вставь текст или загрузи .txt-файл. В Word выбери клавиатуру «Автопечатник». Кнопки ВКР на клавиатуре отправляют команды форматирования в Word."
             textSize = 15f
             setPadding(0, 12, 0, 16)
         })
@@ -48,7 +46,6 @@ class MainActivity : Activity() {
         layout.addView(text, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
-
         layout.addView(TextView(this).apply { text = "Скорость печати" })
         speedLabel = TextView(this)
         updateSpeedLabel()
@@ -79,7 +76,15 @@ class MainActivity : Activity() {
                 startActivityForResult(intent, REQUEST_FILE)
             }
         })
-
+        layout.addView(Button(this).apply {
+            text = "Открыть настройки форматирования Word"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                Toast.makeText(this@MainActivity,
+                    "Найди «Автопечатник — форматирование Word» и включи службу вручную.",
+                    Toast.LENGTH_LONG).show()
+            }
+        })
         layout.addView(Button(this).apply {
             text = "Открыть Word и печатать"
             setOnClickListener {
@@ -89,7 +94,7 @@ class MainActivity : Activity() {
                 if (launch != null) {
                     startActivity(launch)
                     Toast.makeText(this@MainActivity,
-                        "Word открыт. Выбери документ и коснись места ввода. Если «Автопечатник» активен как клавиатура, печать начнётся сама.",
+                        "Word открыт. Выбери документ и коснись места ввода.",
                         Toast.LENGTH_LONG).show()
                 } else {
                     prefs.edit().putBoolean(AutoTypeIme.KEY_AUTO_START, false).apply()
@@ -99,16 +104,14 @@ class MainActivity : Activity() {
                 }
             }
         })
-
         layout.addView(Button(this).apply {
-            text = "Выбрать клавиатуру «Автопечатник» (один раз)"
+            text = "Выбрать клавиатуру «Автопечатник»"
             setOnClickListener {
                 saveText()
                 val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
                 imm.showInputMethodPicker()
             }
         })
-
         setContentView(layout)
     }
 
