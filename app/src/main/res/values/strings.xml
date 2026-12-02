@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Автопечатник</string>
+    <string name="word_accessibility_description">По команде пользователя нажимает видимые кнопки форматирования в Microsoft Word. Содержимое документа не сохраняется и не передаётся.</string>
+</resources>
